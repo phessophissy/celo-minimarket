@@ -41,3 +41,6 @@ export type {
   TransactionResult,
 } from "./types";
 export type { StablecoinSymbol, ChainId } from "./constants";
+
+// Configurable logger
+export { logger, LogLevel, setLogLevel, getLogLevel } from "./logger";
