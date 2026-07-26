@@ -41,3 +41,11 @@ export type {
   TransactionResult,
 } from "./types";
 export type { StablecoinSymbol, ChainId } from "./constants";
+
+// Network helpers (wallet chain switching)
+export {
+  switchToCelo,
+  CELO_CHAIN_PARAMS,
+  ALFAJORES_CHAIN_PARAMS,
+} from "./network";
+export type { AddChainParams } from "./network";
