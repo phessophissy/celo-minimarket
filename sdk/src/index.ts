@@ -48,3 +48,6 @@ export { logger, LogLevel, setLogLevel, getLogLevel } from "./logger";
 // Retry with exponential backoff
 export { withRetry } from "./retry";
 export type { RetryOptions } from "./retry";
+
+// In-memory TTL cache
+export { Cache } from "./cache";
