@@ -44,3 +44,7 @@ export type { StablecoinSymbol, ChainId } from "./constants";
 
 // Configurable logger
 export { logger, LogLevel, setLogLevel, getLogLevel } from "./logger";
+
+// Retry with exponential backoff
+export { withRetry } from "./retry";
+export type { RetryOptions } from "./retry";
