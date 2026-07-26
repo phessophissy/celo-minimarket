@@ -42,10 +42,22 @@ export type {
 } from "./types";
 export type { StablecoinSymbol, ChainId } from "./constants";
 
-// Network helpers (wallet chain switching)
+// Validation utilities
 export {
-  switchToCelo,
-  CELO_CHAIN_PARAMS,
-  ALFAJORES_CHAIN_PARAMS,
-} from "./network";
-export type { AddChainParams } from "./network";
+  isValidAddress,
+  isValidPrice,
+  isValidProductName,
+  isValidDescription,
+  isValidTokenId,
+  validateAddProductParams,
+} from "./validation";
+
+// SDK version metadata
+export { SDK_VERSION, MIN_ETHERS_VERSION, printSDKInfo } from "./version";
+
+// Gas estimation utilities
+export { estimateGas, addGasBuffer } from "./gas";
+export type { GasEstimate } from "./gas";
+
+// Token approval utilities
+export { getAllowance, approveToken, ensureAllowance } from "./approval";
