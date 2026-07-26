@@ -58,3 +58,6 @@ export { SDK_VERSION, MIN_ETHERS_VERSION, printSDKInfo } from "./version";
 // Gas estimation utilities
 export { estimateGas, addGasBuffer } from "./gas";
 export type { GasEstimate } from "./gas";
+
+// Token approval utilities
+export { getAllowance, approveToken, ensureAllowance } from "./approval";
