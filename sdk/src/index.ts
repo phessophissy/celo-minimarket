@@ -41,3 +41,16 @@ export type {
   TransactionResult,
 } from "./types";
 export type { StablecoinSymbol, ChainId } from "./constants";
+
+// Validation utilities
+export {
+  isValidAddress,
+  isValidPrice,
+  isValidProductName,
+  isValidDescription,
+  isValidTokenId,
+  validateAddProductParams,
+} from "./validation";
+
+// SDK version metadata
+export { SDK_VERSION, MIN_ETHERS_VERSION, printSDKInfo } from "./version";
