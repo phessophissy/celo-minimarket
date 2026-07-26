@@ -42,12 +42,22 @@ export type {
 } from "./types";
 export type { StablecoinSymbol, ChainId } from "./constants";
 
-// Configurable logger
-export { logger, LogLevel, setLogLevel, getLogLevel } from "./logger";
+// Validation utilities
+export {
+  isValidAddress,
+  isValidPrice,
+  isValidProductName,
+  isValidDescription,
+  isValidTokenId,
+  validateAddProductParams,
+} from "./validation";
 
-// Retry with exponential backoff
-export { withRetry } from "./retry";
-export type { RetryOptions } from "./retry";
+// SDK version metadata
+export { SDK_VERSION, MIN_ETHERS_VERSION, printSDKInfo } from "./version";
 
-// In-memory TTL cache
-export { Cache } from "./cache";
+// Gas estimation utilities
+export { estimateGas, addGasBuffer } from "./gas";
+export type { GasEstimate } from "./gas";
+
+// Token approval utilities
+export { getAllowance, approveToken, ensureAllowance } from "./approval";
