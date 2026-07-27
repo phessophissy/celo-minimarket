@@ -1,21 +1,59 @@
-node_modules
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Environment & secrets — never commit
 .env
 .env.*
 !.env.example
-coverage
-coverage.json
-typechain
-typechain-types
-
-# Hardhat files
-cache
-artifacts
-.vercel
-
-# Sensitive files — never commit
-scripts/wallets.json
-scripts/*.json
+!**/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 *.pem
 *.key
+*.p12
+*.pfx
 *.secret
 *.mnemonic
+id_rsa*
+mnemonic*
+secrets/
+.secrets/
+
+# Generated wallets / local script outputs
+scripts/wallets.json
+scripts/*.json
+!scripts/.gitkeep
+
+# Hardhat / build
+cache/
+artifacts/
+coverage/
+coverage.json
+typechain/
+typechain-types/
+dist/
+frontend/dist/
+.turbo/
+
+# Flattened / local verification dumps (not source of truth)
+*.sol.skip
+contracts/*Flattened*
+flattened-*.sol
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Hosting / local tooling
+.vercel
+.firebase/
+*.log
+npm-debug.log*
+
+# deployments/ holds public contract addresses only (safe to track)

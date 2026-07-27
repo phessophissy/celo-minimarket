@@ -1,19 +1,38 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { storageGet, storageSet, storageRemove } from '../utils/storage';
 
-export default function useLocalStorage(key, initialValue) {
+/**
+ * Production useLocalStorage: versioned keys, TTL support, cross-tab sync.
+ *
+ * @param {string} key logical key (namespaced automatically)
+ * @param {any} initialValue
+ * @param {{ ttlMs?: number }} [options]
+ */
+export default function useLocalStorage(key, initialValue, options = {}) {
   const [value, setValue] = useState(() => {
-    try {
-      const item = localStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
-    } catch {
-      return initialValue;
-    }
+    const stored = storageGet(key, undefined);
+    return stored !== undefined && stored !== null ? stored : initialValue;
   });
 
   useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
-    catch { /* ignore */ }
-  }, [key, value]);
+    storageSet(key, value, options.ttlMs != null ? { ttlMs: options.ttlMs } : {});
+  }, [key, value, options.ttlMs]);
 
-  return [value, setValue];
+  // Cross-tab sync
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (!e.key || !e.key.includes(key)) return;
+      const next = storageGet(key, initialValue);
+      setValue(next);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [key, initialValue]);
+
+  const remove = useCallback(() => {
+    storageRemove(key);
+    setValue(initialValue);
+  }, [key, initialValue]);
+
+  return [value, setValue, remove];
 }

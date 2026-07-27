@@ -1,5 +1,7 @@
 export * from './format.js';
 export * from './constants.js';
+export * from './storage.js';
+export * from './productLoader.js';
 
 export { errorsConfig } from './errors.js';
 export { accessibilityConfig } from './a';

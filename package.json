@@ -4,8 +4,12 @@
     "description":  "",
     "main":  "index.js",
     "scripts":  {
+                    "compile":  "npx hardhat compile",
                     "test":  "npx hardhat test",
-                    "test:coverage":  "npx hardhat coverage"
+                    "test:coverage":  "npx hardhat coverage",
+                    "deploy:celo":  "npx hardhat run scripts/deploy.js --network celo",
+                    "deploy:local":  "npx hardhat run scripts/deploy.js --network hardhat",
+                    "verify:celo":  "npx hardhat run scripts/verify.js --network celo"
                 },
     "keywords":  [
 

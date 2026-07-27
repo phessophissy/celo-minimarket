@@ -1,15 +1,19 @@
 import { ethers } from 'ethers';
+import { resolveImageUrl } from '../utils/storage';
 
 export default function ProductCard({ product, decimals, loading, isConnected, onBuy, onShare, isFarcaster }) {
   const priceFormatted = ethers.utils.formatUnits(product.priceWei, decimals);
-  const vendorShort = `${product.vendor.slice(0, 6)}...${product.vendor.slice(-4)}`;
+  const vendorShort = product.vendor
+    ? `${product.vendor.slice(0, 6)}...${product.vendor.slice(-4)}`
+    : '—';
+  const imageSrc = resolveImageUrl(product.imageURI || product.imageData || '');
 
   return (
     <div className="product-card">
-      {product.imageData && (
+      {imageSrc && (
         <div className="product-image-wrapper">
           <img
-            src={product.imageData}
+            src={imageSrc}
             alt={product.name}
             className="product-image"
             loading="lazy"

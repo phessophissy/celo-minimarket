@@ -1,0 +1,11 @@
+{
+  "network": "celo",
+  "chainId": "42220",
+  "address": "0xbaBB78a2110326f45A610608c8b18f24b074244E",
+  "paymentToken": "0x765DE816845861e75A25fCA122bb6898B8B1282a",
+  "deployer": "0xb3A25a477C97F8Ae2d9C52B7acfbe2C8E259d5d9",
+  "deployTxHash": "0x1a5f9824e9bfdbe15ce83879d1c4093d9f846bb98702cc889993d99b2b746b0c",
+  "timestamp": "2026-07-27T00:04:49.226Z",
+  "verifiedBlockscout": "https://celo.blockscout.com/address/0xbaBB78a2110326f45A610608c8b18f24b074244E#code",
+  "celoscan": "https://celoscan.io/address/0xbaBB78a2110326f45A610608c8b18f24b074244E"
+}

@@ -1,8 +1,18 @@
 # Celo MiniMarket 🛒
 
-Ultra-minimal, on-chain marketplace on Celo Mainnet with full storage.
+Production-oriented on-chain marketplace on Celo: lean storage, cUSD payments, paginated reads.
 
 > **🎉 Now powered by Reown AppKit!** Modern wallet connection supporting 100+ wallets including MetaMask, Valora, WalletConnect, and more. [See integration guide](./REOWN_APPKIT_INTEGRATION.md)
+
+## Production storage (summary)
+
+- **On-chain:** vendor, price (`uint96`), active/sold, short text, **image URI only** (IPFS/HTTPS) — never base64 blobs
+- **Bounded fields:** name ≤ 64, description ≤ 512, imageURI ≤ 512
+- **Reads:** active index + pagination (`getActiveProducts(offset, limit)`, max 50)
+- **Payments:** real **cUSD ERC-20** via `SafeERC20` + `ReentrancyGuard` (approve then `purchaseProduct`)
+- **Frontend cache:** versioned `localStorage` with TTL; chain is source of truth
+
+Full design: [docs/STORAGE.md](./docs/STORAGE.md)
 
 ## 📁 Project Structure
 
@@ -44,13 +54,18 @@ npx hardhat run scripts/deploy.js --network celo
 
 ### 2. Update Frontend Configuration
 
-After deployment, update the contract address in `frontend/src/App.jsx`:
+After deployment, set env vars in `frontend/.env` (see `frontend/.env.example`):
 
-```javascript
-const MARKET_ADDRESS = 'YOUR_DEPLOYED_CONTRACT_ADDRESS'
+```env
+VITE_REOWN_PROJECT_ID=your_project_id_here
+VITE_MARKET_ADDRESS=YOUR_DEPLOYED_CONTRACT_ADDRESS
+VITE_CUSD_ADDRESS=0x765DE816845861e75A25fCA122bb6898B8B1282a
+VITE_CELO_RPC_URL=https://forno.celo.org
 ```
 
-Also copy the ABI from `artifacts/contracts/CeloMiniMarket.sol/CeloMiniMarket.json` to `frontend/src/abi/CeloMiniMarket.json`.
+Copy the ABI from `artifacts/contracts/CeloMiniMarket.sol/CeloMiniMarket.json` to `frontend/src/abi/CeloMiniMarket.json`.
+
+**Note:** This storage model is not ABI-compatible with older native-CELO builds — redeploy and update the address.
 
 ### 3. Run Frontend
 
@@ -60,11 +75,7 @@ npm install  # Install dependencies (including Reown AppKit)
 npm run dev
 ```
 
-**First time setup:** Create `frontend/.env` file with your Reown project ID:
-```env
-VITE_REOWN_PROJECT_ID=your_project_id_here
-```
-Get a free project ID at [cloud.reown.com](https://cloud.reown.com)
+Get a free Reown project ID at [cloud.reown.com](https://cloud.reown.com)
 
 Visit `http://localhost:5173`
 
@@ -95,10 +106,11 @@ PRIVATE_KEY=0xYOUR_PRIVATE_KEY
 
 ## 📝 Smart Contract Features
 
-- **addProduct:** Vendors add products with name, price, description
-- **toggleProduct:** Vendors activate/deactivate their products
-- **getActiveProducts:** Fetch all active products
-- **On-chain storage:** All data stored on Celo blockchain
+- **addProduct:** List with name, cUSD price, description, image URI
+- **toggleProduct:** Vendor activate/deactivate (maintains active index)
+- **getActiveProducts / getActiveProductIds:** Paginated active listings
+- **purchaseProduct:** cUSD `transferFrom` buyer → vendor; burns listing NFT
+- **On-chain storage:** Lean market state + URI pointers (see [docs/STORAGE.md](./docs/STORAGE.md))
 
 ## 🌐 Frontend Features
 
