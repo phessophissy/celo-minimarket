@@ -13,9 +13,20 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   color: var(--text-primary);
-  font-size: 0.95rem;
+  /* 16px minimum on small screens to prevent iOS zoom */
+  font-size: 1rem;
   font-family: inherit;
   transition: all var(--transition-fast);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (min-width: 769px) {
+  .form input,
+  .form textarea,
+  .form select {
+    font-size: 0.95rem;
+  }
 }
 
 .form input:focus,

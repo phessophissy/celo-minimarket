@@ -1,49 +1,55 @@
 import { useState, useEffect, useCallback } from 'react';
+import {
+  detectMiniPay,
+  connectMiniPay as connectMiniPayWallet,
+  getMiniPayAccounts,
+  ensureCeloMainnet,
+} from '../config/minipay';
 
 /**
  * Hook to detect and interact with MiniPay wallet.
  * MiniPay injects window.ethereum with isMiniPay flag.
  */
 export default function useMiniPay() {
-  const [isMiniPay, setIsMiniPay] = useState(false);
+  const [isMiniPay, setIsMiniPay] = useState(() => detectMiniPay());
   const [miniPayAddress, setMiniPayAddress] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     const detect = async () => {
       try {
-        if (window.ethereum && window.ethereum.isMiniPay) {
-          setIsMiniPay(true);
-          const accounts = await window.ethereum.request({
-            method: 'eth_accounts',
-          });
-          if (accounts && accounts.length > 0) {
-            setMiniPayAddress(accounts[0]);
-          }
+        const mini = detectMiniPay();
+        setIsMiniPay(mini);
+        if (!mini) return;
+
+        const accounts = await getMiniPayAccounts();
+        if (!cancelled && accounts[0]) {
+          setMiniPayAddress(accounts[0]);
         }
       } catch (err) {
         console.warn('MiniPay detection error:', err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
+
     detect();
+    return () => { cancelled = true; };
   }, []);
 
   const connectMiniPay = useCallback(async () => {
-    if (!window.ethereum?.isMiniPay) return null;
+    if (!detectMiniPay()) return null;
     try {
-      const accounts = await window.ethereum.request({
-        method: 'eth_requestAccounts',
-      });
-      if (accounts?.[0]) {
-        setMiniPayAddress(accounts[0]);
-        return accounts[0];
-      }
+      await ensureCeloMainnet();
+      const addr = await connectMiniPayWallet();
+      if (addr) setMiniPayAddress(addr);
+      return addr;
     } catch (err) {
       console.error('MiniPay connect error:', err);
+      return null;
     }
-    return null;
   }, []);
 
   return { isMiniPay, miniPayAddress, isLoading, connectMiniPay };

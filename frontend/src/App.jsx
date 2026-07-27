@@ -3,7 +3,13 @@ import { useAppKit, useAppKitAccount, useAppKitProvider } from '@reown/appkit/re
 import { ethers } from 'ethers'
 import marketArtifact from './abi/CeloMiniMarket.json'
 import { getIsFarcasterMiniApp, composeCast, signalReady } from './config/farcaster'
-import { detectMiniPay } from './config/minipay'
+import {
+  detectMiniPay,
+  connectMiniPay,
+  ensureCeloMainnet,
+  getInjectedProvider,
+  isMobileViewport,
+} from './config/minipay'
 import {
   Footer, StatsBar, SearchBar, ProductCard,
   ToastContainer, toast, ThemeToggle, NetworkBadge,
@@ -22,6 +28,7 @@ import {
   loadAllActiveProducts,
   refreshActiveProducts,
   purchaseWithCusd,
+  addProductTx,
 } from './utils/productLoader'
 
 const MARKET_ADDRESS = import.meta.env.VITE_MARKET_ADDRESS || '0xbaBB78a2110326f45A610608c8b18f24b074244E'
@@ -31,7 +38,7 @@ const CELO_RPC_URL = import.meta.env.VITE_CELO_RPC_URL || 'https://forno.celo.or
 
 export default function App({ onReady }) {
   const { open } = useAppKit()
-  const { address, isConnected } = useAppKitAccount()
+  const { address: appKitAddress, isConnected: appKitConnected } = useAppKitAccount()
   const { walletProvider } = useAppKitProvider('eip155')
 
   const [products, setProducts] = useState([])
@@ -44,23 +51,73 @@ export default function App({ onReady }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('newest')
   const [buyModal, setBuyModal] = useState(null)
+  const [miniPayAddress, setMiniPayAddress] = useState(null)
+  const [isMobile, setIsMobile] = useState(false)
   const draftTimer = useRef(null)
+  const miniPayTried = useRef(false)
 
   const isFarcasterMiniApp = getIsFarcasterMiniApp()
   const isMiniPay = detectMiniPay()
-  const hideConnectBtn = isMiniPay
+
+  // Unified connection state: AppKit OR MiniPay injected
+  const address = miniPayAddress || appKitAddress
+  const isConnected = Boolean(miniPayAddress) || Boolean(appKitConnected)
+  const hideConnectBtn = isMiniPay && isConnected
+
+  // Lightweight UI in MiniPay / narrow screens
+  const showParticles = !isMiniPay && !isMobile
+
+  useEffect(() => {
+    const update = () => setIsMobile(isMobileViewport())
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
 
   const provider = useMemo(() => {
+    // MiniPay: always prefer injected provider
+    if (isMiniPay && window.ethereum) {
+      try {
+        return new ethers.providers.Web3Provider(window.ethereum)
+      } catch (e) {
+        console.error('MiniPay provider error:', e)
+      }
+    }
     if (walletProvider) {
-      try { return new ethers.providers.Web3Provider(walletProvider) }
-      catch (e) { console.error('Provider error:', e) }
+      try {
+        return new ethers.providers.Web3Provider(walletProvider)
+      } catch (e) {
+        console.error('Provider error:', e)
+      }
+    }
+    const injected = getInjectedProvider()
+    if (injected) {
+      try {
+        return new ethers.providers.Web3Provider(injected)
+      } catch {
+        /* fall through */
+      }
     }
     return new ethers.providers.JsonRpcProvider(CELO_RPC_URL)
-  }, [walletProvider])
+  }, [walletProvider, isMiniPay, miniPayAddress])
 
   const getSigner = async () => {
-    if (!walletProvider || !isConnected) throw new Error('Connect wallet first')
-    return new ethers.providers.Web3Provider(walletProvider).getSigner()
+    // MiniPay path: direct injected provider (no AppKit required)
+    if (isMiniPay && window.ethereum) {
+      await ensureCeloMainnet()
+      const mp = new ethers.providers.Web3Provider(window.ethereum)
+      return mp.getSigner()
+    }
+    if (walletProvider && appKitConnected) {
+      return new ethers.providers.Web3Provider(walletProvider).getSigner()
+    }
+    const injected = getInjectedProvider()
+    if (injected) {
+      const accounts = await injected.request({ method: 'eth_requestAccounts' })
+      if (!accounts?.[0]) throw new Error('Connect wallet first')
+      return new ethers.providers.Web3Provider(injected).getSigner()
+    }
+    throw new Error('Connect wallet first')
   }
 
   const market = async () => new ethers.Contract(MARKET_ADDRESS, marketAbi, await getSigner())
@@ -76,7 +133,6 @@ export default function App({ onReady }) {
       } else {
         const { products: list } = await loadAllActiveProducts(m, { useCache: true })
         setProducts(list)
-        // Background revalidate
         refreshActiveProducts(m)
           .then((fresh) => setProducts(fresh))
           .catch(() => {})
@@ -92,12 +148,42 @@ export default function App({ onReady }) {
 
   useEffect(() => { loadProducts() }, [loadProducts])
 
-  // Auto-connect when running inside MiniPay
+  // MiniPay auto-connect: eth_requestAccounts (official MiniPay flow — not a modal)
   useEffect(() => {
-    if (isMiniPay && !isConnected && window.ethereum?.isMiniPay) {
-      open({ view: 'Connect' }).catch(() => {})
+    if (!isMiniPay || miniPayTried.current) return
+    miniPayTried.current = true
+
+    const run = async () => {
+      document.body.classList.add('minipay-env')
+      try {
+        await ensureCeloMainnet()
+        const addr = await connectMiniPay()
+        if (addr) {
+          setMiniPayAddress(addr)
+          toast('Connected with MiniPay', 'success')
+        }
+      } catch (err) {
+        console.warn('[MiniPay] auto-connect failed:', err)
+      }
     }
-  }, [isMiniPay, isConnected, open])
+
+    const t = setTimeout(run, 200)
+    return () => {
+      clearTimeout(t)
+      document.body.classList.remove('minipay-env')
+    }
+  }, [isMiniPay])
+
+  // Body classes for CSS
+  useEffect(() => {
+    if (isMiniPay) document.body.classList.add('minipay-env')
+    else document.body.classList.remove('minipay-env')
+    if (isMobile) document.body.classList.add('is-mobile')
+    else document.body.classList.remove('is-mobile')
+    return () => {
+      document.body.classList.remove('minipay-env', 'is-mobile')
+    }
+  }, [isMiniPay, isMobile])
 
   // Restore listing draft once
   useEffect(() => {
@@ -131,14 +217,6 @@ export default function App({ onReady }) {
       onReady?.()
     }
   }, [appReady, onReady])
-
-  // Add MiniPay class to body for CSS targeting
-  useEffect(() => {
-    if (isMiniPay) {
-      document.body.classList.add('minipay-env')
-    }
-    return () => document.body.classList.remove('minipay-env')
-  }, [isMiniPay])
 
   const filteredProducts = useMemo(() => {
     let result = [...products]
@@ -189,6 +267,20 @@ export default function App({ onReady }) {
     setImagePreview(null)
   }
 
+  const handleConnect = async () => {
+    if (detectMiniPay()) {
+      const addr = await connectMiniPay()
+      if (addr) {
+        setMiniPayAddress(addr)
+        toast('Connected with MiniPay', 'success')
+      } else {
+        toast('Could not connect MiniPay', 'error')
+      }
+      return
+    }
+    open()
+  }
+
   const addProduct = async (e) => {
     e.preventDefault()
     if (!isConnected) { toast('Connect your wallet first!', 'warning'); return }
@@ -199,15 +291,19 @@ export default function App({ onReady }) {
     const priceWei = ethers.utils.parseUnits(form.price || '0', decimals)
     setLoading(true)
     try {
-      const m = await market()
-      const tx = await m.addProduct(
-        form.name.trim(),
-        priceWei,
-        form.description.trim(),
-        form.imageUrl.trim()
+      const signer = await getSigner()
+      const m = new ethers.Contract(MARKET_ADDRESS, marketAbi, signer)
+      toast('Transaction sent — confirm in wallet...', 'info')
+      await addProductTx(
+        m,
+        {
+          name: form.name.trim(),
+          priceWei,
+          description: form.description.trim(),
+          imageURI: form.imageUrl.trim(),
+        },
+        signer
       )
-      toast('Transaction sent — confirming...', 'info')
-      await tx.wait()
       toast('Product listed as NFT! 🎉', 'success')
       setForm({ name: '', price: '', description: '', imageUrl: '' })
       setImagePreview(null)
@@ -231,7 +327,9 @@ export default function App({ onReady }) {
     setLoading(true)
     try {
       const signer = await getSigner()
-      toast('Approve cUSD if prompted, then confirm purchase...', 'info')
+      toast(isMiniPay
+        ? 'Approve cUSD in MiniPay, then confirm purchase...'
+        : 'Approve cUSD if prompted, then confirm purchase...', 'info')
       await purchaseWithCusd({
         signer,
         marketAddress: MARKET_ADDRESS,
@@ -250,9 +348,13 @@ export default function App({ onReady }) {
     }
   }
 
+  const shortAddr = address
+    ? `${address.slice(0, 6)}...${address.slice(-4)}`
+    : ''
+
   return (
     <>
-      <CeloParticles />
+      {showParticles && <CeloParticles />}
       <ToastContainer />
 
       <ConfirmModal
@@ -268,50 +370,65 @@ export default function App({ onReady }) {
         loading={loading}
       />
 
-      <div className="app-container" style={{ position: 'relative', zIndex: 1 }}>
-        <div className="header">
+      <div className={`app-container${isMiniPay ? ' app-container--minipay' : ''}${isMobile ? ' app-container--mobile' : ''}`}>
+        <header className="header">
           <div className="header-content">
             <img src="/logo.svg" alt="Celo MiniMarket" className="header-logo" />
             <h1>Celo MiniMarket</h1>
           </div>
           <div className="header-nav">
             <NetworkBadge isConnected={isConnected} />
-            <ThemeToggle />
+            {!isMiniPay && <ThemeToggle />}
             {!hideConnectBtn && (
-              <button className="btn btn-connect" onClick={() => open()}>
-                {isConnected ? `${address?.slice(0, 6)}...${address?.slice(-4)}` : 'Connect Wallet'}
+              <button
+                type="button"
+                className="btn btn-connect"
+                onClick={handleConnect}
+              >
+                {isConnected ? shortAddr : (isMiniPay ? 'Open MiniPay' : 'Connect')}
               </button>
             )}
-            {hideConnectBtn && isConnected && (
-              <span className="minipay-badge">MiniPay ✓</span>
+            {hideConnectBtn && (
+              <span className="minipay-badge" title={address || ''}>
+                MiniPay {shortAddr}
+              </span>
             )}
           </div>
-        </div>
+        </header>
 
         <div className="description-card animate-fadeInUp">
           <h2>Peer-to-Peer Commerce on Celo</h2>
           <p className="description-text">
-            List products, receive cUSD payments instantly, and trade as NFTs — all on
-            the carbon-negative Celo blockchain. Images use IPFS/HTTPS URIs (not on-chain blobs).
-            {isMiniPay ? ' Powered by MiniPay.' : ' No bank account needed.'}
+            List products, receive cUSD payments instantly, and trade as NFTs.
+            Images use IPFS/HTTPS URIs (not on-chain blobs).
+            {isMiniPay
+              ? ' Running in MiniPay — payments use your cUSD balance.'
+              : ' Works with MiniPay, Valora, MetaMask, and more.'}
           </p>
         </div>
 
         <StatsBar products={products} provider={provider} marketAddress={MARKET_ADDRESS} marketAbi={marketAbi} />
 
-        <div className="section animate-fadeInUp">
+        <section className="section animate-fadeInUp" id="list-product">
           <h2>➕ List a Product</h2>
           <form onSubmit={addProduct} className="form">
+            <label className="form-label" htmlFor="product-name">Name</label>
             <input
-              placeholder={`Product Name (max ${STORAGE_LIMITS.MAX_NAME_LENGTH})`}
+              id="product-name"
+              placeholder={`Product name (max ${STORAGE_LIMITS.MAX_NAME_LENGTH})`}
               maxLength={STORAGE_LIMITS.MAX_NAME_LENGTH}
               value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              autoComplete="off"
+              enterKeyHint="next"
               required
             />
+            <label className="form-label" htmlFor="product-price">Price (cUSD)</label>
             <input
-              placeholder="Price (cUSD)"
+              id="product-price"
+              placeholder="0.00"
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0"
               value={form.price}
@@ -321,18 +438,22 @@ export default function App({ onReady }) {
             <QuickAmounts onSelect={(v) => setForm(f => ({ ...f, price: v }))} />
 
             <div className="image-upload-section">
-              <label className="upload-method-toggle">
-                <span>Image URI (IPFS or HTTPS — max {STORAGE_LIMITS.MAX_IMAGE_URI_LENGTH} chars)</span>
+              <label className="form-label" htmlFor="product-image">
+                Image URI (IPFS or HTTPS)
               </label>
               <input
-                type="text"
+                id="product-image"
+                type="url"
+                inputMode="url"
+                autoCapitalize="off"
+                autoCorrect="off"
                 placeholder="ipfs://… or https://…"
                 value={form.imageUrl}
                 onChange={e => handleImageUrlChange(e.target.value)}
                 maxLength={STORAGE_LIMITS.MAX_IMAGE_URI_LENGTH}
               />
-              <p className="form-hint" style={{ fontSize: '0.85rem', opacity: 0.75, marginTop: 4 }}>
-                Production storage: only the URI is written on-chain. Host files on IPFS, Arweave, or a CDN.
+              <p className="form-hint">
+                Only the URI is stored on-chain. Host images on IPFS or a CDN.
               </p>
 
               {imagePreview && (
@@ -343,34 +464,44 @@ export default function App({ onReady }) {
                     className="image-preview"
                     onError={() => toast('Image preview failed — check the URI', 'warning')}
                   />
-                  <button type="button" onClick={clearImage} className="btn btn-danger btn-clear-image">✕ Remove</button>
+                  <button type="button" onClick={clearImage} className="btn btn-danger btn-clear-image">
+                    ✕ Remove
+                  </button>
                 </div>
               )}
             </div>
 
+            <label className="form-label" htmlFor="product-desc">Description</label>
             <textarea
-              placeholder={`Product Description (max ${STORAGE_LIMITS.MAX_DESCRIPTION_LENGTH})`}
+              id="product-desc"
+              placeholder={`Description (max ${STORAGE_LIMITS.MAX_DESCRIPTION_LENGTH})`}
               maxLength={STORAGE_LIMITS.MAX_DESCRIPTION_LENGTH}
               value={form.description}
               onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              rows={isMobile ? 3 : 4}
               required
             />
-            <button disabled={!isConnected || loading} type="submit" className="btn btn-primary">
+            <button disabled={!isConnected || loading} type="submit" className="btn btn-primary btn-block">
               {loading ? <><span className="loading-spinner" /> Listing...</> : '✨ List Product'}
             </button>
+            {!isConnected && (
+              <p className="form-hint form-hint--warn">
+                {isMiniPay ? 'Waiting for MiniPay connection…' : 'Connect a wallet to list products.'}
+              </p>
+            )}
           </form>
-        </div>
+        </section>
 
-        <div className="section animate-fadeInUp">
+        <section className="section animate-fadeInUp" id="marketplace">
           <h2>🛒 Marketplace</h2>
           <SearchBar onSearch={setSearchQuery} onSort={setSortBy} />
           {loadingProducts && products.length === 0 ? (
-            <EmptyState icon="⏳" title="Loading products…" subtitle="Reading paginated storage from Celo" />
+            <EmptyState icon="⏳" title="Loading products…" subtitle="Reading from Celo" />
           ) : filteredProducts.length === 0 ? (
             <EmptyState
               icon={searchQuery ? '🔍' : '🛒'}
               title={searchQuery ? 'No matching products' : 'No products listed yet'}
-              subtitle={searchQuery ? 'Try a different search term' : 'Be the first vendor — list your product now! 🚀'}
+              subtitle={searchQuery ? 'Try a different search term' : 'Be the first vendor — list your product now!'}
             />
           ) : (
             <div className="products-grid">
@@ -388,13 +519,10 @@ export default function App({ onReady }) {
               ))}
             </div>
           )}
-        </div>
+        </section>
 
         <Footer />
       </div>
     </>
   )
 }
-
-/* integrate MarketPriceTicker into App header */
-// Integration logic

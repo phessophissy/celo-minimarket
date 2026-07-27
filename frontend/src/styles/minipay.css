@@ -1,35 +1,178 @@
+/* ── MiniPay + mobile-first wallet UX ───────────────────────────────────── */
+
 .minipay-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.85rem;
+  padding: 0.45rem 0.75rem;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: linear-gradient(135deg, #FBCC5C 0%, #35D07F 100%);
   color: #1a1a2e;
   border-radius: 2rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   box-shadow: 0 2px 8px rgba(53, 208, 127, 0.3);
-  animation: minipay-pulse 2s ease-in-out infinite;
 }
 
-@keyframes minipay-pulse {
-  0%, 100% { box-shadow: 0 2px 8px rgba(53, 208, 127, 0.3); }
-  50% { box-shadow: 0 2px 16px rgba(53, 208, 127, 0.5); }
-}
-
-/* MiniPay-optimized touch targets */
-.minipay-env .btn {
+/* Touch targets ≥ 44px (Apple HIG / MiniPay webview) */
+.minipay-env .btn,
+.is-mobile .btn,
+.btn-connect {
   min-height: 44px;
   min-width: 44px;
+  padding: 0.7rem 1rem;
+  font-size: 0.95rem;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.minipay-env .products-grid {
-  gap: 1rem;
+.btn-block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
+/* Prevent iOS zoom on focus (font-size must be ≥ 16px) */
 .minipay-env .form input,
 .minipay-env .form textarea,
-.minipay-env .form select {
-  font-size: 16px; /* Prevents iOS zoom on focus */
+.minipay-env .form select,
+.is-mobile .form input,
+.is-mobile .form textarea,
+.is-mobile .form select {
+  font-size: 16px;
+  min-height: 48px;
+}
+
+.minipay-env .form textarea,
+.is-mobile .form textarea {
+  min-height: 96px;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary, #9ca3af);
+  margin-bottom: -0.35rem;
+}
+
+.form-hint {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.form-hint--warn {
+  color: var(--celo-gold, #FBCC5C);
+  opacity: 1;
+}
+
+/* Compact product grid in MiniPay */
+.minipay-env .products-grid,
+.app-container--mobile .products-grid {
+  gap: 0.875rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 480px) {
+  .app-container--mobile .products-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+/* Reduce motion / paint in MiniPay webview */
+.minipay-env .celo-particles,
+.minipay-env .animate-fadeInUp {
+  animation: none !important;
+}
+
+.minipay-env {
+  /* Slightly tighter density for small screens */
+  --section-pad: 1rem;
+}
+
+.minipay-env .section {
+  padding: var(--section-pad, 1rem);
+}
+
+.minipay-env .description-card {
+  padding: 1.25rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.minipay-env .description-card h2 {
+  font-size: 1.25rem;
+}
+
+.minipay-env .description-text {
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* Safe areas for notched phones / MiniPay chrome */
+.app-container--minipay,
+.app-container--mobile {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  padding-top: max(0.25rem, env(safe-area-inset-top));
+}
+
+.minipay-env .header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  /* Keep header as a single row on mobile MiniPay */
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  padding: 0.65rem 0;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.minipay-env .header-content h1 {
+  font-size: 1rem;
+}
+
+.minipay-env .header-logo {
+  width: 28px;
+  height: 28px;
+}
+
+.minipay-env .header-nav {
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* Product cards: full-width CTAs on phone */
+@media (max-width: 480px) {
+  .product-actions {
+    flex-direction: column;
+  }
+
+  .product-actions .btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .product-image {
+    max-height: 200px;
+    width: 100%;
+    object-fit: cover;
+  }
+}
+
+/* Prefer reduced data / battery */
+@media (prefers-reduced-motion: reduce) {
+  .minipay-badge {
+    animation: none;
+  }
 }

@@ -1,31 +1,40 @@
 import { useState, useEffect } from 'react';
+import { detectMiniPay, connectMiniPay } from '../config/minipay';
 
 /**
- * Hook to auto-connect wallet when running inside MiniPay.
- * MiniPay provides an injected provider that supports implicit connection.
+ * Auto-connect when running inside MiniPay using eth_requestAccounts
+ * (official MiniPay flow — not a wallet modal).
+ *
+ * @param {{ isConnected?: boolean, onConnected?: (address: string) => void }} opts
  */
-export default function useMiniPayAutoConnect({ connect, isConnected }) {
+export default function useMiniPayAutoConnect({ isConnected, onConnected } = {}) {
   const [autoConnected, setAutoConnected] = useState(false);
 
   useEffect(() => {
     if (isConnected || autoConnected) return;
+    if (!detectMiniPay()) return;
+
+    let cancelled = false;
 
     const tryAutoConnect = async () => {
-      if (window.ethereum?.isMiniPay && connect) {
-        try {
-          await connect();
+      try {
+        const addr = await connectMiniPay();
+        if (!cancelled && addr) {
           setAutoConnected(true);
-          console.log('[MiniPay] Auto-connected wallet');
-        } catch (err) {
-          console.warn('[MiniPay] Auto-connect failed:', err);
+          onConnected?.(addr);
+          console.log('[MiniPay] Auto-connected', addr.slice(0, 8) + '…');
         }
+      } catch (err) {
+        console.warn('[MiniPay] Auto-connect failed:', err);
       }
     };
 
-    // Small delay to ensure provider is ready
-    const timer = setTimeout(tryAutoConnect, 300);
-    return () => clearTimeout(timer);
-  }, [connect, isConnected, autoConnected]);
+    const timer = setTimeout(tryAutoConnect, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isConnected, autoConnected, onConnected]);
 
   return { autoConnected };
 }

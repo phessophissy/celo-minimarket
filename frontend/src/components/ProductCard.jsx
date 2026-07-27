@@ -9,7 +9,7 @@ export default function ProductCard({ product, decimals, loading, isConnected, o
   const imageSrc = resolveImageUrl(product.imageURI || product.imageData || '');
 
   return (
-    <div className="product-card">
+    <article className="product-card">
       {imageSrc && (
         <div className="product-image-wrapper">
           <img
@@ -17,6 +17,7 @@ export default function ProductCard({ product, decimals, loading, isConnected, o
             alt={product.name}
             className="product-image"
             loading="lazy"
+            decoding="async"
             onError={(e) => { e.target.style.display = 'none'; }}
           />
         </div>
@@ -24,7 +25,7 @@ export default function ProductCard({ product, decimals, loading, isConnected, o
       <div className="product-card-body">
         <div className="product-card-header">
           <h3>{product.name}</h3>
-          <span className="nft-badge">🎨 NFT #{Number(product.tokenId)}</span>
+          <span className="nft-badge">NFT #{Number(product.tokenId)}</span>
         </div>
         <p className="product-description">{product.description}</p>
         <p className="product-price">
@@ -34,19 +35,21 @@ export default function ProductCard({ product, decimals, loading, isConnected, o
         <p className="product-vendor">👤 {vendorShort}</p>
         <div className="product-actions">
           <button
+            type="button"
             disabled={loading || !isConnected}
             onClick={() => onBuy(product.tokenId, product.priceWei)}
             className="btn btn-secondary"
+            aria-label={`Buy ${product.name} for ${priceFormatted} cUSD`}
           >
-            {loading ? <span className="loading-spinner" /> : '🛍️'} Buy Now
+            {loading ? <span className="loading-spinner" aria-hidden /> : '🛍️'} Buy Now
           </button>
           {isFarcaster && (
-            <button onClick={() => onShare(product)} className="btn btn-share">
+            <button type="button" onClick={() => onShare(product)} className="btn btn-share">
               📣 Share
             </button>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -2,13 +2,17 @@
   max-width: 1120px;
   margin: 0 auto;
   padding: 0 1.5rem 4rem;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1.5rem;
-  margin-top: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
 }
 
 .product-actions {
@@ -26,65 +30,104 @@
 
 .empty-state {
   text-align: center;
-  padding: 4rem 2rem;
+  padding: 3rem 1.25rem;
   color: var(--text-muted);
   font-size: 1rem;
 }
 
 .empty-state-icon {
-  font-size: 3rem;
-  margin-bottom: 1rem;
+  font-size: 2.5rem;
+  margin-bottom: 0.75rem;
   opacity: 0.5;
 }
 
-/* Mobile Responsive */
+/* ── Tablet ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .header {
-    flex-direction: column;
-    gap: 0.75rem;
-    text-align: center;
-    padding: 1rem 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    text-align: left;
+    padding: 0.75rem 0;
+    margin-bottom: 1.25rem;
+  }
+
+  .header-content h1 {
+    font-size: 1.1rem;
+  }
+
+  .header-nav {
+    gap: 0.4rem;
   }
 
   .description-card {
-    padding: 3rem 1.5rem;
+    padding: 1.5rem 1rem;
   }
 
   .description-card h2 {
-    font-size: 1.8rem;
+    font-size: 1.35rem;
   }
 
   .description-text {
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
 
   .products-grid {
     grid-template-columns: 1fr;
+    gap: 1rem;
   }
 
   .section {
-    padding: 1.25rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
   }
 
   .app-container {
-    padding: 0 1rem 3rem;
+    padding: 0 0.875rem 3rem;
   }
 }
 
+/* ── Phone ──────────────────────────────────────────────────────────────── */
 @media (max-width: 480px) {
   .description-card h2 {
-    font-size: 1.5rem;
+    font-size: 1.2rem;
   }
 
   .product-actions {
     flex-direction: column;
   }
+
+  .btn-connect {
+    padding: 0.55rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .header-logo {
+    width: 28px;
+    height: 28px;
+  }
 }
 
-/* Safe area for Farcaster Mini App */
+/* Safe area for Farcaster / MiniPay / notched devices */
 @supports (padding: env(safe-area-inset-top)) {
   .app-container {
-    padding-top: calc(0.5rem + env(safe-area-inset-top));
-    padding-bottom: calc(3rem + env(safe-area-inset-bottom));
+    padding-top: calc(0.35rem + env(safe-area-inset-top));
+    padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+    padding-left: max(0.875rem, env(safe-area-inset-left));
+    padding-right: max(0.875rem, env(safe-area-inset-right));
   }
+}
+
+/* Global box model for mobile overflow */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
 }

@@ -1,5 +1,6 @@
 /**
  * Production product loader: paginated contract reads + local cache.
+ * MiniPay-safe: legacy (type 0) txs, no EIP-1559 fields.
  */
 import { ethers } from 'ethers';
 import {
@@ -9,6 +10,7 @@ import {
   readCachedActiveProducts,
   clearProductCache,
 } from './storage';
+import { detectMiniPay, miniPayTxOverrides } from '../config/minipay';
 
 const ERC20_ABI = [
   'function allowance(address owner, address spender) view returns (uint256)',
@@ -19,10 +21,6 @@ const ERC20_ABI = [
 
 /**
  * Load all active products via pagination (bounded pages).
- * Falls back to zero-arg getActiveProducts() if paginated overload is unavailable.
- *
- * @param {ethers.Contract} market
- * @param {{ useCache?: boolean, maxPages?: number }} [opts]
  */
 export async function loadAllActiveProducts(market, opts = {}) {
   const { useCache = true, maxPages = 40 } = opts;
@@ -30,7 +28,6 @@ export async function loadAllActiveProducts(market, opts = {}) {
   if (useCache) {
     const cached = readCachedActiveProducts();
     if (cached?.length) {
-      // Return cache immediately; caller may still refresh in background
       return {
         products: rehydrateProducts(cached),
         fromCache: true,
@@ -43,9 +40,6 @@ export async function loadAllActiveProducts(market, opts = {}) {
   return { products, fromCache: false };
 }
 
-/**
- * Force refresh from chain and update cache.
- */
 export async function refreshActiveProducts(market, maxPages = 40) {
   clearProductCache();
   const products = await fetchActiveProductsFromChain(market, maxPages);
@@ -57,7 +51,6 @@ async function fetchActiveProductsFromChain(market, maxPages) {
   const pageSize = STORAGE_LIMITS.MAX_PAGE_SIZE;
   const collected = [];
 
-  // Prefer activeProductsCount + paginated overload when available
   let total = null;
   try {
     total = Number(await market.activeProductsCount());
@@ -67,10 +60,8 @@ async function fetchActiveProductsFromChain(market, maxPages) {
 
   if (total === 0) return [];
 
-  // Try paginated path
   let supportsPagination = true;
   try {
-    // Probe overload
     await market['getActiveProducts(uint256,uint256)'](0, 1);
   } catch {
     supportsPagination = false;
@@ -107,7 +98,22 @@ function rehydrateProducts(cached) {
 }
 
 /**
+ * Resolve gas overrides for MiniPay (legacy + optional gasPrice).
+ */
+async function resolveTxOverrides(signer) {
+  if (!detectMiniPay()) return {};
+  try {
+    const provider = signer.provider;
+    const gasPrice = await provider.getGasPrice();
+    return miniPayTxOverrides({ gasPrice });
+  } catch {
+    return miniPayTxOverrides({});
+  }
+}
+
+/**
  * Ensure buyer has approved the market for `amount` cUSD, then purchase.
+ * Uses MiniPay-compatible legacy transactions when inside MiniPay.
  */
 export async function purchaseWithCusd({
   signer,
@@ -120,14 +126,24 @@ export async function purchaseWithCusd({
   const cusd = new ethers.Contract(cusdAddress, ERC20_ABI, signer);
   const market = new ethers.Contract(marketAddress, marketAbi, signer);
   const owner = await signer.getAddress();
+  const overrides = await resolveTxOverrides(signer);
 
   const allowance = await cusd.allowance(owner, marketAddress);
   if (allowance.lt(priceWei)) {
-    const approveTx = await cusd.approve(marketAddress, priceWei);
+    const approveTx = await cusd.approve(marketAddress, priceWei, overrides);
     await approveTx.wait();
   }
 
-  const tx = await market.purchaseProduct(tokenId);
+  const tx = await market.purchaseProduct(tokenId, overrides);
+  return tx.wait();
+}
+
+/**
+ * List a product with MiniPay-safe tx overrides.
+ */
+export async function addProductTx(market, { name, priceWei, description, imageURI }, signer) {
+  const overrides = await resolveTxOverrides(signer);
+  const tx = await market.addProduct(name, priceWei, description, imageURI, overrides);
   return tx.wait();
 }
 
